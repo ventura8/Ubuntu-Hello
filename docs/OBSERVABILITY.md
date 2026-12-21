@@ -103,10 +103,12 @@ Exclude component `exporter` from production analysis. Synthetic Errors use the
 - [Dashboard](https://telemetry.betterstack.com/team/t657889/dashboards/1259627).
 - [Errors](https://errors.betterstack.com/team/t657889/errors?s=3006556).
 - [Metric extraction](https://telemetry.betterstack.com/team/t657889/sources/3006555/metrics).
-- Extracted labels: `event`, `component`, `outcome`, `release`, `pam_service`.
+- Extracted labels: `event`, `component`, `outcome`, `release`, `pam_service`,
+  `command`, `exception_type`.
 - Extracted `duration_ms`: average, maximum and histogram. `pam_service` is the
   metric label for the event's `service` field because Better Stack reserves
   the label name `service`.
+- Extracted `frames` and `dark_frames`: average, maximum and sum.
 
 Only synthetic events were used for initial delivery verification. Do not infer
 real usage, reliability, or biometric performance from those events. Configure
