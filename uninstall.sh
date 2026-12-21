@@ -85,6 +85,8 @@ fi
 # ─────────────────────────────────────────────────────────────────────
 step "Removing PAM configuration"
 
+bash /usr/share/ubuntu-hello/telemetry-service.sh remove 2>/dev/null || true
+
 if [ -f /usr/share/pam-configs/ubuntu-hello ]; then
     rm -f /usr/share/pam-configs/ubuntu-hello
     pam-auth-update --package 2>/dev/null || true

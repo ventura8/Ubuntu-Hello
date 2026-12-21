@@ -93,8 +93,8 @@ Neither setting defends against a video replay of the user's face. That is the d
 | **Lookalike admitted by one outlier frame** | `[video] confirmations` — several separate frames must fall inside `certainty` before the match is trusted (2 at Fast, 3 at Balanced, 4 at Secure) | Verified in `tests/test_compare_confirmations.py`, which runs the real scan loop |
 | **Photo held up to the camera** | Opt-in nod challenge (`[rubberstamps] enabled`), written `failsafe` so a timeout aborts authentication | Verified in `tests/test_rubberstamps.py` and live on IR hardware |
 
-## Optional observability
+## Observability and opt-out
 
-Better Stack telemetry uses nonblocking local datagrams and an isolated, opt-in
-exporter. Authentication never performs network delivery. See [setup, privacy
-and verification](OBSERVABILITY.md).
+Better Stack telemetry uses nonblocking local datagrams and an isolated, default-on
+exporter with persistent administrator opt-out. Authentication never performs
+network delivery. See [setup, privacy and verification](OBSERVABILITY.md).

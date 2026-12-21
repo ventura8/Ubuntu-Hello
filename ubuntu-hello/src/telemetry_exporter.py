@@ -1,4 +1,4 @@
-"""Opt-in, isolated Better Stack exporter. Never imported by PAM clients."""
+"""Isolated Better Stack exporter with persistent opt-out. Never imported by PAM clients."""
 
 import configparser
 from datetime import datetime, timezone
@@ -10,6 +10,7 @@ import socket
 import stat
 import threading
 import time
+import uuid
 from urllib import error, parse, request
 
 import telemetry
@@ -55,8 +56,8 @@ def read_config(path):
         config = configparser.ConfigParser(interpolation=None)
         config.read_string(stream.read(16384))
     section = config["better_stack"]
-    if not section.getboolean("enabled", fallback=False):
-        raise ValueError("Telemetry is disabled")
+    if not section.getboolean("enabled", fallback=True):
+        return None
     return section
 
 
@@ -100,7 +101,10 @@ def make_error_client(dsn):
             or not url.username or url.password or url.port not in (None, 443)
             or not url.path.strip("/").isdigit() or url.query or url.fragment):
         raise ValueError("Invalid Better Stack Errors DSN")
-    import sentry_sdk
+    try:
+        import sentry_sdk
+    except ImportError:
+        return EnvelopeClient(dsn)
     from sentry_sdk.consts import DEFAULT_OPTIONS
     if "data_collection" in DEFAULT_OPTIONS:
         privacy = {"data_collection": {"stack_frame_variables": False}}
@@ -114,6 +118,45 @@ def make_error_client(dsn):
         shutdown_timeout=2, transport_queue_size=QUEUE_SIZE,
         **privacy,
     )
+
+
+class EnvelopeClient:
+    """Minimal Errors transport when a distribution has no Sentry SDK.
+
+    Called only by the exporter worker. No automatic context, disk queue or
+    SDK dependency; a failed submission is dropped after one bounded attempt.
+    """
+
+    def __init__(self, dsn):
+        self.dsn = dsn
+        url = parse.urlsplit(dsn)
+        self.endpoint = f"https://{url.hostname}/api/{url.path.strip('/')}/envelope/"
+        self.auth = f"Sentry sentry_version=7, sentry_key={url.username}"
+        self.opener = request.build_opener(request.ProxyHandler({}), NoRedirect())
+
+    def capture_event(self, event):
+        clean = scrub_sdk_event(event, None)
+        if clean is None or "exception" not in clean:
+            return None
+        event_id = uuid.uuid4().hex
+        now = datetime.now(timezone.utc).isoformat()
+        clean.update(event_id=event_id, timestamp=now)
+        payload = json.dumps(clean, allow_nan=False).encode("utf-8")
+        header = json.dumps({"event_id": event_id, "dsn": self.dsn, "sent_at": now}).encode()
+        item = json.dumps({"type": "event", "length": len(payload)}).encode()
+        req = request.Request(self.endpoint, b"\n".join((header, item, payload, b"")),
+                              {"Content-Type": "application/x-sentry-envelope",
+                               "X-Sentry-Auth": self.auth}, method="POST")
+        try:
+            with self.opener.open(req, timeout=3) as response:
+                if 200 <= response.status < 300:
+                    return event_id
+        except OSError:
+            pass
+        return None
+
+    def close(self, timeout=2):
+        """No background queue to drain; the exporter owns this worker."""
 
 
 class Exporter:
@@ -259,11 +302,13 @@ def serve(config, socket_path=telemetry.SOCKET_PATH):
 
 
 def main():
-    """Start only with an explicitly enabled, private administrator config."""
+    """Honor the administrator's opt-out before opening the local socket."""
     credential_dir = os.environ.get("CREDENTIALS_DIRECTORY", "/etc/ubuntu-hello")
     config_path = os.path.join(credential_dir, "telemetry.ini")
     try:
-        serve(read_config(config_path))
+        config = read_config(config_path)
+        if config is not None:
+            serve(config)
     except (OSError, ValueError, KeyError, configparser.Error, ImportError):
         # Never include configuration/token/DSN contents in journald.
         print("Telemetry exporter could not start; check private configuration and SDK installation.",

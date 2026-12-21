@@ -416,8 +416,41 @@ def test_empty_token_and_disabled_config(monkeypatch, tmp_path):
     path = tmp_path / 'disabled.ini'
     path.write_text('[better_stack]\nenabled=false\n')
     path.chmod(0o600)
-    with pytest.raises(ValueError):
-        exporter.read_config(path)
+    assert exporter.read_config(path) is None
+
+
+def test_disabled_main_never_starts_delivery(monkeypatch):
+    monkeypatch.setattr(exporter, 'read_config', lambda _: None)
+    serve = Mock()
+    monkeypatch.setattr(exporter, 'serve', serve)
+    assert exporter.main() == 0
+    serve.assert_not_called()
+
+
+def test_no_sdk_envelope_is_sanitized_and_bounded(monkeypatch):
+    monkeypatch.setitem(sys.modules, 'sentry_sdk', None)
+    client = exporter.make_error_client('https://test@s1.betterstackdata.com/1')
+    assert isinstance(client, exporter.EnvelopeClient)
+    response = Mock(status=202)
+    response.__enter__ = Mock(return_value=response)
+    response.__exit__ = Mock(return_value=False)
+    client.opener.open = Mock(return_value=response)
+    payload = exporter.error_event(telemetry.sanitize(dict(
+        event='exception', component='cli', exception_type='ValueError')))
+    payload['user'] = {'username': 'private'}
+    result = client.capture_event(payload)
+    assert len(result) == 32
+    req = client.opener.open.call_args.args[0]
+    header, item, body, _ = req.data.split(b'\n')
+    assert json.loads(item)['length'] == len(body)
+    assert json.loads(header)['event_id'] == result
+    assert 'private' not in body.decode()
+    assert req.full_url == 'https://s1.betterstackdata.com/api/1/envelope/'
+    assert client.opener.open.call_args.kwargs['timeout'] == 3
+    client.opener.open.side_effect = OSError('private')
+    assert client.capture_event(payload) is None
+    assert client.capture_event({}) is None
+    client.close()
 
 
 def test_invalid_and_oversize_emissions(monkeypatch):

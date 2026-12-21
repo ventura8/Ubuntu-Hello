@@ -321,8 +321,8 @@ Target OS for CI is fixed **Ubuntu 26.04**. Quality work is split into **lint**,
 
 Lint: meson/ninja + clang-tidy + py_compile + `scripts/i18n-lint.py` (JSON + `.po`) + shellcheck (packaging scripts). Coverage: meson/ninja + pytest floors + meson C++ tests. Compat: meson/ninja + py_compile + pytest without floors + meson C++ tests.
 
-## Optional observability
+## Observability and opt-out
 
-Better Stack telemetry uses nonblocking local datagrams and an isolated, opt-in
-exporter. Authentication never performs network delivery. See [setup, privacy
-and verification](../OBSERVABILITY.md).
+Better Stack telemetry uses nonblocking local datagrams and an isolated, default-on
+exporter with persistent administrator opt-out. Authentication never performs
+network delivery. See [setup, privacy and verification](../OBSERVABILITY.md).

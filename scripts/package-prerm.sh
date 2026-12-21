@@ -19,6 +19,7 @@ uh_prerm_targets_live_host() {
 
 uh_package_prerm() {
 	local pam_config override_dir marker
+	bash "$(uh_pkg_path /usr/share/ubuntu-hello/telemetry-service.sh)" remove 2>/dev/null || true
 
 	# Remove PAM config
 	pam_config="$(uh_pkg_path /usr/share/pam-configs/ubuntu-hello)"

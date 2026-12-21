@@ -1,8 +1,11 @@
 # Better Stack observability
 
-Ubuntu Hello v1.2.9 supports optional error reporting and structured analytics.
-Collection is **off until an administrator configures and starts the exporter**.
-No shared ingestion token or team API token is shipped in a package.
+Ubuntu Hello v1.2.9 enables error reporting and structured analytics by default.
+Installation starts an isolated exporter; administrators can opt out immediately
+and persistently with `sudo systemctl mask --now ubuntu-hello-telemetry.service`.
+Packages contain public ingestion-only project keys, never management API tokens.
+These keys cannot read telemetry or manage the account; they are public write
+capabilities and can be abused to submit fake events. Analytics are not audit evidence.
 
 ## Authentication isolation and privacy
 
@@ -39,56 +42,52 @@ model labels, usernames, stable device/user IDs, command arguments, exception
 messages, source lines, frame locals, arbitrary logs, URLs or full paths.
 There is no session replay. Better Stack still sees the exporter's public IP
 as part of the network connection. Authentication times and outcomes are
-operational data, so enable only with the machine owner's consent.
+operational data. Reporting is disclosed here and in the installation documentation;
+opt out before installation by masking the service on machines that must not report.
 
-The local socket is writable only by root and members of the administrator-created
-`ubuntu-hello-telemetry` group (0660 socket, 0750 runtime directory). It accepts
-bounded events from those processes; analytics are not
+The local socket is restricted to root and the `ubuntu-hello-telemetry` group
+(0660 socket, 0750 runtime directory). Authentication and administrative Settings
+report by default. To include an unelevated user, an administrator can run
+`sudo usermod -aG ubuntu-hello-telemetry USERNAME`, followed by a new login.
+Other users cannot access or replace the socket. It accepts bounded, untrusted events; analytics are not
 a trusted security audit or an authentication decision input. The exporter
 limits repeated exception reports for 60 seconds by component/class/location.
 Logs remain useful for event counts even when duplicate Errors are suppressed.
 Native crashes and SIGKILL cannot run Python hooks and are not captured.
 
-## Enable on an installed system
+## Default setup and opt-out
 
-1. Install the optional error SDK using your distribution's package manager:
-   `sudo apt install python3-sentry-sdk` on Ubuntu. Logs alone need no SDK.
-2. Copy `/usr/share/ubuntu-hello/telemetry.ini.example` to
-   `/etc/ubuntu-hello/telemetry.ini`, owned by root with mode **0600**.
-3. Set `enabled = true`, your Logs source HTTPS ingestion endpoint and token,
-   and the separate Errors application DSN. Leave `errors_dsn` blank for Logs
-   only. Do not use the management/team API token as an ingestion credential.
-4. Install and start the optional service:
+Source installs and all native packages install and start the exporter automatically.
+AppImage, Flatpak and Snap do so during their explicit host installation, never
+merely by downloading or opening a sandboxed package. Configuration is created at
+`/etc/ubuntu-hello/telemetry.ini` (root-owned, 0600) from the shipped project defaults.
+No SDK installation or account setup is required: when Sentry SDK is unavailable,
+the exporter sends the same sanitized Errors envelope directly with the standard
+library, a three-second timeout and no retry. If an SDK is installed, its automatic
+integrations and sensitive context remain disabled.
 
-   ```sh
-   sudo groupadd --system --force ubuntu-hello-telemetry
-   sudo install -m 0644 /usr/share/ubuntu-hello/ubuntu-hello-telemetry.service /etc/systemd/system/
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now ubuntu-hello-telemetry.service
-   sudo systemctl status ubuntu-hello-telemetry.service
-   ```
+**Opt out immediately, and keep it off across upgrades and reinstalls:**
 
-   Root-run authentication and administrative Settings can now report. To also
-   allow unelevated CLI/Settings events for a consenting user, add that user to
-   the group with `sudo usermod -aG ubuntu-hello-telemetry USERNAME`, then have
-   them log out and back in. Other users' events are silently dropped. The
-   exporter reads the fixed `telemetry.ini` filename from systemd's
-   `CREDENTIALS_DIRECTORY`, or `/etc/ubuntu-hello` when run directly; it accepts
-   no arbitrary configuration filename on the command line.
+```sh
+sudo systemctl mask --now ubuntu-hello-telemetry.service
+```
 
-5. Open Settings or run a normal CLI command and verify `app.started` in Logs.
-   Verify Errors separately with a controlled exception in a test deployment;
-   a successful HTTP upload is not proof of readable, correctly grouped Errors.
+Alternatively set `enabled = false` in `/etc/ubuntu-hello/telemetry.ini` and
+`sudo systemctl restart ubuntu-hello-telemetry.service`; the exporter exits without
+opening a socket or making a network request. Existing configuration and disabled
+services are preserved during upgrades. Removal stops the exporter; a mask remains
+in place for a later reinstall.
 
-The source installer and all package formats ship the example and configured
-service template in the core data directory. AppImage/Flatpak/Snap require their
-normal host installation before enabling this host service. The template uses
-the Python interpreter and installed source path selected by Meson.
+To re-enable a masked service, unmask it and run
+`sudo bash /usr/share/ubuntu-hello/telemetry-service.sh configure`.
+Custom deployments can replace the ingestion endpoint, token and Errors DSN in
+the private config, then restart the service. Never use a management API token.
+The exporter reads the fixed `telemetry.ini` credential from systemd, or the
+`/etc/ubuntu-hello` directory when run directly.
 
-Disable immediately with `sudo systemctl disable --now ubuntu-hello-telemetry`.
-For removal, disable the service, remove its copied unit and private config,
-and run `sudo systemctl daemon-reload`. Packages never opt machines in or
-replace an existing private telemetry configuration.
+Check `systemctl status ubuntu-hello-telemetry.service`, then verify `app.started`
+in Logs and a controlled exception in Errors independently. No telemetry on an
+opted-out machine is expected. An unavailable service never changes authentication.
 
 ## Event interpretation
 
@@ -126,7 +125,7 @@ Exclude component `exporter` from production analysis. Synthetic Errors use the
 
 Only synthetic events were used for initial delivery verification. Do not infer
 real usage, reliability, or biometric performance from those events. Configure
-production outcome and latency charts only after real opted-in data exists.
+production outcome and latency charts only after real production data exists.
 No alert should fire on the synthetic exporter component. Absence of telemetry
 from a desktop does not prove an outage: the machine may be off or opted out.
 

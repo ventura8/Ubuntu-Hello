@@ -111,7 +111,7 @@ foreach py_source : py_sources
     py_install += [[py_source, fs.parent(py_source)]]
 endforeach
 
-# Optional exporter: shipped as a template, never automatically enabled.
+# Default-on exporter; setup preserves explicit configuration and service masks.
 telemetry_service = configure_file(
     input: 'ubuntu-hello-telemetry.service.in',
     output: 'ubuntu-hello-telemetry.service',
@@ -154,6 +154,7 @@ install_data(
     install_tag: 'meta',
 )
 package_scripts = [
+    '../../scripts/telemetry-service.sh',
     '../../scripts/package-configure.sh',
     '../../scripts/package-gtk-onboard.sh',
     '../../scripts/package-prerm.sh',
@@ -187,6 +188,7 @@ install_data(
 )
 
 meson.add_install_script('install_config.py', meson.current_source_dir() / 'config.ini', confdir)
+meson.add_install_script('bash', meson.current_source_dir() / '../../scripts/telemetry-service.sh', 'configure', datadir)
 
 install_data('dlib-data/install.sh', 'dlib-data/Readme.md', install_dir: dlibdatadir, install_mode: 'rwxr--r--')
 

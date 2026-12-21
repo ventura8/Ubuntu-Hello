@@ -311,6 +311,7 @@ uh_package_configure() {
 	# works -- so the install still completes with the security config in place.
 	uh_configure_pam
 	uh_configure_polkit_override
+	bash "$(uh_pkg_path /usr/share/ubuntu-hello/telemetry-service.sh)" configure || echo ">>> WARNING: telemetry service setup failed; authentication is unaffected."
 	uh_ensure_dlib || echo ">>> WARNING: dlib is not available yet; face authentication will not work until it is installed (see messages above)."
 	echo ">>> Ubuntu Hello installation complete!"
 }

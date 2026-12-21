@@ -251,6 +251,7 @@ run_ui_validate() {
 run_shellcheck() {
   echo "==> shellcheck (packaging + shared scripts)"
   local files=(
+    scripts/telemetry-service.sh
     scripts/package-configure.sh
     scripts/package-gtk-onboard.sh
     scripts/package-prerm.sh

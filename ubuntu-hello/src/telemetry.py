@@ -1,6 +1,6 @@
 """Best-effort local telemetry; authentication never waits for a network.
 
-Collection is opt-in: without the administrator-started exporter's socket,
+Collection is enabled by default: without the exporter's socket,
 all calls return immediately. Only fixed-schema events cross that socket.
 """
 
