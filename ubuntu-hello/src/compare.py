@@ -14,8 +14,18 @@ import sys
 import os
 import signal
 import telemetry
+
+
+def _cleanup_before_error():
+	"""Finalize cancellation before reporting an unhandled terminal error."""
+	cleanup_fn = globals().get("cleanup")
+	if cleanup_fn is not None:
+		cleanup_fn()
+
+
 if __name__ == "__main__":
-	telemetry.install("compare", service=sys.argv[2] if len(sys.argv) > 2 else "other")
+	telemetry.install("compare", service=sys.argv[2] if len(sys.argv) > 2 else "other",
+	                  before_terminal=_cleanup_before_error)
 # Set secure umask for all created files/directories (0o077 ensures only owner has access)
 os.umask(0o077)
 

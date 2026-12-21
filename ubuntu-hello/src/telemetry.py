@@ -149,7 +149,7 @@ def finish_auth(code, frames=None, dark_frames=None):
          frames=frames, dark_frames=dark_frames)
 
 
-def install(component, service="other", command=None):
+def install(component, service="other", command=None, before_terminal=None):
     """Chain Python and thread exception hooks, retaining their normal output."""
     global _component, _service, _installed
     _component = component if component in COMPONENTS else "cli"
@@ -164,6 +164,8 @@ def install(component, service="other", command=None):
             if isinstance(value, Exception):
                 capture_exception(value, tb)
                 if _component == "compare":
+                    if before_terminal is not None:
+                        before_terminal()
                     finish_auth(1)
         finally:
             old_hook(kind, value, tb)

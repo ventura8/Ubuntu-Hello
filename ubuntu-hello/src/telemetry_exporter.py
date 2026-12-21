@@ -54,7 +54,10 @@ def read_config(path):
                 or stat.S_IMODE(info.st_mode) & 0o077):
             raise ValueError("Telemetry configuration must be private (0600)")
         config = configparser.ConfigParser(interpolation=None)
-        config.read_string(stream.read(16384))
+        content = stream.read(16385)
+        if len(content) > 16384:
+            raise ValueError("Telemetry configuration exceeds the size limit")
+        config.read_string(content)
     section = config["better_stack"]
     if not section.getboolean("enabled", fallback=True):
         return None
@@ -239,8 +242,11 @@ class Exporter:
             self.counters["errors_suppressed"] += 1
             return
         self.recent_errors[key] = now
-        self.client.capture_event(error_event(event))
-        self.counters["errors_submitted"] += 1
+        if self.client.capture_event(error_event(event)) is not None:
+            # SDK acceptance is not proof of remote delivery.
+            self.counters["errors_submitted"] += 1
+        else:
+            self.counters["failed"] += 1
 
     def deliver(self):
         """Drain small batches; shutdown never waits for an entire backlog."""

@@ -139,6 +139,14 @@ def test_errors_only_and_deduplication(delivery):
     assert delivery.counters["errors_suppressed"] == 1
 
 
+def test_rejected_error_submission_counts_failure(delivery):
+    delivery.client.capture_event.return_value = None
+    failure = telemetry.sanitize(dict(event="exception", component="cli", exception_type="OSError"))
+    delivery.send_error(failure)
+    assert delivery.counters["failed"] == 1
+    assert delivery.counters["errors_submitted"] == 0
+
+
 def test_http_retry_and_permanent_failure(delivery):
     from urllib.error import HTTPError
     response = Mock(status=202)
@@ -177,6 +185,14 @@ def test_private_config(tmp_path):
     link.symlink_to(path)
     with pytest.raises(OSError):
         exporter.read_config(link)
+
+
+def test_oversized_config_never_truncates_opt_out(tmp_path):
+    path = tmp_path / "telemetry.ini"
+    path.write_text("[better_stack]\nlogs_token=test\n#" + "x" * 16384 + "\nenabled=false\n")
+    path.chmod(0o600)
+    with pytest.raises(ValueError, match="size limit"):
+        exporter.read_config(path)
 
 
 def test_sdk_final_scrub():
@@ -306,10 +322,12 @@ module.serve({'logs_endpoint': 'https://s1.betterstackdata.com', 'logs_token': '
             stderr=subprocess.PIPE, text=True)
         try:
             deadline = time.monotonic() + 10
-            while not os.path.exists(path) and time.monotonic() < deadline:
+            import stat
+            while time.monotonic() < deadline:
+                if os.path.exists(path) and stat.S_IMODE(os.stat(path).st_mode) == 0o660:
+                    break
                 time.sleep(0.02)
             assert os.path.exists(path)
-            import stat
             assert stat.S_IMODE(os.stat(path).st_mode) == 0o660
             with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sender:
                 sender.sendto(json.dumps(event()).encode(), path)

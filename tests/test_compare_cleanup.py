@@ -49,6 +49,36 @@ def test_cleanup_releases_camera_and_terminates_gtk(compare_mod):
     mock_gtk.terminate.assert_not_called()
 
 
+def test_unhandled_error_finalizes_before_telemetry(compare_mod, monkeypatch):
+    import telemetry
+    import threading
+    old_hook = MagicMock()
+    monkeypatch.setattr(sys, "excepthook", old_hook)
+    monkeypatch.setattr(threading, "excepthook", MagicMock())
+    monkeypatch.setattr(telemetry, "_installed", False)
+    monkeypatch.setattr(telemetry, "capture_exception", MagicMock())
+    monkeypatch.setattr(telemetry, "emit", MagicMock())
+    forced_exit = MagicMock()
+    monkeypatch.setattr(compare_mod.os, "_exit", forced_exit)
+    def publish(code):
+        assert code == 1
+        assert compare_mod._cleaned_up
+        compare_mod._signal_exit(signal.SIGTERM, None)
+    finish = MagicMock(side_effect=publish)
+    monkeypatch.setattr(telemetry, "finish_auth", finish)
+    telemetry.install("compare", before_terminal=compare_mod._cleanup_before_error)
+    error = RuntimeError("private")
+    sys.excepthook(RuntimeError, error, None)
+    finish.assert_called_once_with(1)
+    forced_exit.assert_not_called()
+    old_hook.assert_called_once_with(RuntimeError, error, None)
+
+
+def test_early_import_error_cleanup_is_safe(compare_mod, monkeypatch):
+    monkeypatch.delattr(compare_mod, "cleanup")
+    compare_mod._cleanup_before_error()
+
+
 def test_exit_runs_cleanup_then_sys_exit(compare_mod, monkeypatch):
     mock_capture = MagicMock()
     mock_gtk = MagicMock()

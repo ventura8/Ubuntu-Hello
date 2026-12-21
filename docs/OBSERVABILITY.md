@@ -78,8 +78,10 @@ opening a socket or making a network request. Existing configuration and disable
 services are preserved during upgrades. Removal stops the exporter; a mask remains
 in place for a later reinstall.
 
-To re-enable a masked service, unmask it and run
-`sudo bash /usr/share/ubuntu-hello/telemetry-service.sh configure`.
+To re-enable a masked service, run
+`sudo systemctl unmask ubuntu-hello-telemetry.service` and then
+`sudo systemctl enable --now ubuntu-hello-telemetry.service`.
+If the private config also has `enabled = false`, change it to `true` first.
 Custom deployments can replace the ingestion endpoint, token and Errors DSN in
 the private config, then restart the service. Never use a management API token.
 The exporter reads the fixed `telemetry.ini` credential from systemd, or the
