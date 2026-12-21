@@ -143,7 +143,7 @@ class Exporter:
             self.pending.put_nowait(event)
             self.counters["accepted"] += 1
             return True
-        except (ValueError, TypeError, KeyError, queue.Full):
+        except (ValueError, TypeError, KeyError, OverflowError, RecursionError, queue.Full):
             self.counters["dropped"] += 1
             return False
 

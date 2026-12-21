@@ -306,3 +306,94 @@ module.serve({'logs_endpoint': 'https://s1.betterstackdata.com', 'logs_token': '
             if process.poll() is None:
                 process.kill()
                 process.communicate(timeout=5)
+
+
+def test_pathological_local_packets_are_dropped(delivery):
+    assert not delivery.accept(b'[' * 1200 + b'0' + b']' * 1200)
+    payload = event(duration_ms=10 ** 1000)
+    assert not delivery.accept(json.dumps(payload).encode())
+    assert delivery.pending.empty()
+
+
+def test_serve_stops_and_cleans_socket(delivery, monkeypatch):
+    receiver = Mock()
+    receiver.__enter__ = Mock(return_value=receiver)
+    receiver.__exit__ = Mock(return_value=False)
+    values = iter([json.dumps(event()).encode()])
+    def receive(_size):
+        try:
+            return next(values)
+        except StopIteration:
+            delivery.stopping.set()
+            raise socket.timeout() from None
+    receiver.recv.side_effect = receive
+    monkeypatch.setattr(exporter, 'Exporter', lambda _: delivery)
+    monkeypatch.setattr(exporter.socket, 'socket', Mock(return_value=receiver))
+    worker = Mock()
+    monkeypatch.setattr(exporter.threading, 'Thread', Mock(return_value=worker))
+    monkeypatch.setattr(exporter.os.path, 'lexists', lambda _: True)
+    import stat
+    monkeypatch.setattr(exporter.os, 'lstat', lambda _: SimpleNamespace(
+        st_mode=stat.S_IFSOCK, st_uid=exporter.os.geteuid()))
+    unlink = Mock()
+    monkeypatch.setattr(exporter.os, 'unlink', unlink)
+    monkeypatch.setattr(exporter.os, 'chmod', Mock())
+    monkeypatch.setattr(exporter.signal, 'signal', Mock(return_value=Mock()))
+    exporter.serve({}, '/run/example/events.sock')
+    assert unlink.call_count == 2
+    worker.start.assert_called_once()
+    worker.join.assert_called_once_with(timeout=4)
+    delivery.client.close.assert_called_once_with(timeout=2)
+    assert delivery.counters['accepted'] == 1
+
+
+def test_serve_refuses_existing_regular_file(delivery, monkeypatch, tmp_path):
+    path = tmp_path / 'keep'
+    path.write_text('must stay')
+    monkeypatch.setattr(exporter, 'Exporter', lambda _: delivery)
+    with pytest.raises(ValueError):
+        exporter.serve({}, str(path))
+    assert path.read_text() == 'must stay'
+
+
+def test_main_configuration_failure_is_sanitized(monkeypatch, capsys):
+    monkeypatch.setattr(sys, 'argv', ['exporter'])
+    monkeypatch.setattr(exporter, 'read_config', Mock(side_effect=ValueError('secret token')))
+    assert exporter.main() == 1
+    assert 'secret token' not in capsys.readouterr().err
+    monkeypatch.setattr(exporter, 'read_config', lambda _: {})
+    serve = Mock()
+    monkeypatch.setattr(exporter, 'serve', serve)
+    assert exporter.main() == 0
+    serve.assert_called_once_with({})
+
+
+def test_empty_token_and_disabled_config(monkeypatch, tmp_path):
+    monkeypatch.setattr(exporter, 'make_error_client', Mock())
+    with pytest.raises(ValueError):
+        exporter.Exporter({'logs_endpoint': 'https://s1.betterstackdata.com', 'logs_token': ''})
+    path = tmp_path / 'disabled.ini'
+    path.write_text('[better_stack]\nenabled=false\n')
+    path.chmod(0o600)
+    with pytest.raises(ValueError):
+        exporter.read_config(path)
+
+
+def test_invalid_and_oversize_emissions(monkeypatch):
+    assert not telemetry.emit('unknown')
+    monkeypatch.setattr(telemetry, 'MAX_PACKET', 1)
+    assert not telemetry.emit('app.started')
+
+
+def test_empty_delivery_can_be_stopped(delivery):
+    delivery.pending.get = Mock(side_effect=queue_stop(delivery))
+    delivery.deliver()
+
+
+def queue_stop(delivery):
+    """Stop an idle worker at its next queue timeout."""
+    import queue
+    def stop(**_kwargs):
+        delivery.stopping.set()
+        raise queue.Empty()
+    return stop
