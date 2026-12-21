@@ -51,6 +51,8 @@ py_sources = [
     'keyring_crypto.py',
     'keyring_restore.py',
     'notify.py',
+    'telemetry.py',
+    'telemetry_exporter.py',
     'paths_factory.py',
     'wallet_backend.py',
     'recorders/__init__.py',
@@ -108,6 +110,14 @@ py_install = []
 foreach py_source : py_sources
     py_install += [[py_source, fs.parent(py_source)]]
 endforeach
+
+# Default-on exporter; setup preserves explicit configuration and service masks.
+telemetry_service = configure_file(
+    input: 'ubuntu-hello-telemetry.service.in',
+    output: 'ubuntu-hello-telemetry.service',
+    configuration: {'python_path': py.full_path(), 'exporter_path': pysourcesinstalldir / 'telemetry_exporter.py'},
+)
+install_data(telemetry_service, 'telemetry.ini.example', install_dir: datadir, install_tag: 'meta')
 py_install += [[py_i18n, '.'], [py_paths, '.']]
 foreach py_entry : py_install
     py_source = py_entry[0]
@@ -144,6 +154,7 @@ install_data(
     install_tag: 'meta',
 )
 package_scripts = [
+    '../../scripts/telemetry-service.sh',
     '../../scripts/package-configure.sh',
     '../../scripts/package-gtk-onboard.sh',
     '../../scripts/package-prerm.sh',
@@ -177,6 +188,7 @@ install_data(
 )
 
 meson.add_install_script('install_config.py', meson.current_source_dir() / 'config.ini', confdir)
+meson.add_install_script('bash', meson.current_source_dir() / '../../scripts/telemetry-service.sh', 'configure', datadir)
 
 install_data('dlib-data/install.sh', 'dlib-data/Readme.md', install_dir: dlibdatadir, install_mode: 'rwxr--r--')
 

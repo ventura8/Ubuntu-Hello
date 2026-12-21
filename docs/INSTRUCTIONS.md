@@ -445,3 +445,9 @@ sudo ubuntu-hello test
 ```
 
 More detail: [`.agents/skills/face-cli/SKILL.md`](../.agents/skills/face-cli/SKILL.md).
+
+## Observability and opt-out
+
+Better Stack telemetry uses nonblocking local datagrams and an isolated, default-on
+exporter with persistent administrator opt-out. Authentication never performs
+network delivery. See [setup, privacy and verification](OBSERVABILITY.md).

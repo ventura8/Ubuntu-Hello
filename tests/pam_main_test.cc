@@ -658,6 +658,8 @@ void test_pam_entry_points() {
 }
 
 void test_enter_device() {
+  // The prompt-dismissal test also uses this fake input device.
+  uinput_stub = UinputStub{};
   uinput_stub.create_result = -EACCES;
   bool thrown = false;
   try {

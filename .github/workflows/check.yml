@@ -160,7 +160,7 @@ jobs:
   # so the tier checks the tree, not the PPA's last published build. It is slow
   # (~20 min), so it runs on release branches and on demand.
   vm:
-    # Release branches (feature/vX.Y.Z) reach this through their PR, now that
+    # Release branches (feature/vX.Y.Z or codex/vX.Y.Z) reach this through their PR, now that
     # push only fires for master. Same-repo PRs only: this tier boots VMs under
     # KVM and runs privileged Docker builds, so a fork must never be able to
     # trigger it just by naming its branch feature/v*.
@@ -168,7 +168,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
-       startsWith(github.head_ref, 'feature/v'))
+       (startsWith(github.head_ref, 'feature/v') || startsWith(github.head_ref, 'codex/v')))
     runs-on: ubuntu-26.04
     timeout-minutes: 75
     permissions:

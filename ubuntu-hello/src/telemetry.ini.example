@@ -1,0 +1,7 @@
+# Public, ingestion-only project keys; never put management API tokens here.
+# Reporting is enabled by default. Opt out: systemctl mask --now ubuntu-hello-telemetry
+[better_stack]
+enabled = true
+logs_endpoint = https://s3006555.eu-central-1a.betterstackdata.com
+logs_token = t8vJGoAMoos7zvSs9HzGoiQH
+errors_dsn = https://wrYDaxY2cxA7dqhD35kLXyFa@s3006556.eu-central-1a.betterstackdata.com/3006556

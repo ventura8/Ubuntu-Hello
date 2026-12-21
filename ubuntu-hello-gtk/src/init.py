@@ -2,16 +2,6 @@
 import os
 import sys
 
-import gi
-gi.require_version("GLib", "2.0")
-from gi.repository import GLib
-
-# System locale + bindtextdomain before any user-visible string / Glade load.
-import i18n
-
-# Keep the import live for side-effect setup (DOMAIN is set at module load).
-_I18N_DOMAIN = i18n.DOMAIN
-
 
 def _ensure_ubuntu_hello_on_path(here: str | None = None) -> None:
 	"""Make core helpers (e.g. wallet_backend) importable from the GTK app.
@@ -49,6 +39,19 @@ def _ensure_ubuntu_hello_on_path(here: str | None = None) -> None:
 
 
 _ensure_ubuntu_hello_on_path()
+
+import telemetry
+telemetry.install("overlay" if "--start-auth-ui" in sys.argv else "settings")
+
+import gi
+gi.require_version("GLib", "2.0")
+from gi.repository import GLib
+
+# System locale + bindtextdomain before any user-visible string / Glade load.
+import i18n
+
+# Keep the import live for side-effect setup (DOMAIN is set at module load).
+_I18N_DOMAIN = i18n.DOMAIN
 
 # Set the application name and program name so GNOME Shell maps the window to the desktop file.
 GLib.set_prgname("ubuntu-hello-gtk")

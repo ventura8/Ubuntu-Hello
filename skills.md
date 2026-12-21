@@ -23,3 +23,5 @@ Canonical agent rules: [AGENTS.md](AGENTS.md). Setup guide: [docs/INSTRUCTIONS.m
 | [pam-verifier](.agents/skills/pam-verifier/SKILL.md) | PAM lifecycle / face-skip / UH1 |
 | [resolve-pr-comments](.agents/skills/resolve-pr-comments/SKILL.md) | Resolve PR review threads |
 | [review-with-coderabbit](.agents/skills/review-with-coderabbit/SKILL.md) | CodeRabbit review (user-gated) |
+
+Default-on Better Stack collection/export, persistent opt-out (`scripts/telemetry-service.sh`) and verification: [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md).

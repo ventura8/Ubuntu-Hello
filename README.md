@@ -196,3 +196,10 @@ This package is in no way as secure as a password and will never be. Although it
 To minimize the chance of this program being compromised, it's recommended to leave Ubuntu Hello in `/lib/security` and to keep it read-only.
 
 DO NOT USE UBUNTU_HELLO AS THE SOLE AUTHENTICATION METHOD FOR YOUR SYSTEM.
+
+### Error reporting and analytics
+
+Starting with v1.2.9, host installation enables Better Stack reporting by default.
+Only allowlisted operational events are sent; no face data, passwords, usernames,
+exception messages or command arguments are collected. See [privacy and opt-out](docs/OBSERVABILITY.md)
+for disabling reporting before installation or at any time afterward.
