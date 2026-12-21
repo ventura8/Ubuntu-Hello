@@ -389,6 +389,7 @@ def test_main_uses_fixed_systemd_credential_name(monkeypatch):
 def test_retry_delay_rejects_unbounded_or_nonnumeric_headers():
     assert exporter.retry_delay({'Retry-After': '9' * 5000}, 1) == 2
     assert exporter.retry_delay({'Retry-After': 'tomorrow'}, 2) == 4
+    assert exporter.retry_delay({'Retry-After': '\u00b2'}, 1) == 2
     assert exporter.retry_delay({'Retry-After': '99999999'}, 0) == 30
 
 

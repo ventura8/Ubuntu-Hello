@@ -21,7 +21,7 @@ def retry_delay(headers, attempt):
     """Honor bounded numeric Retry-After values, otherwise use backoff."""
     delay = 2 ** attempt
     value = headers.get("Retry-After", "")
-    if value.isdigit() and len(value) <= 8:
+    if value.isascii() and value.isdecimal() and len(value) <= 8:
         return min(30, max(delay, int(value)))
     return delay
 
