@@ -86,6 +86,25 @@ def test_sigterm_handler_cleans_up_and_aborts(compare_mod, monkeypatch):
     mock_gtk.terminate.assert_called_once()
 
 
+@pytest.mark.parametrize("code", [0, 11, 15])
+def test_terminal_telemetry_cannot_race_with_cancellation(compare_mod, monkeypatch, code):
+    observed = []
+    immediate_exit = MagicMock(side_effect=AssertionError("late cancellation changed result"))
+    monkeypatch.setattr(compare_mod.os, "_exit", immediate_exit)
+
+    def publish(result, *_counts):
+        assert compare_mod._cleaned_up is True
+        compare_mod._signal_exit(signal.SIGTERM, None)
+        observed.append(result)
+
+    monkeypatch.setattr(compare_mod.telemetry, "finish_auth", publish)
+    with pytest.raises(SystemExit) as exc:
+        compare_mod.exit(code)
+    assert exc.value.code == code
+    assert observed == [code]
+    immediate_exit.assert_not_called()
+
+
 def test_install_parent_death_signal_success(compare_mod, monkeypatch):
     calls = []
 

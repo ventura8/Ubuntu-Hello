@@ -128,9 +128,9 @@ def cleanup():
 
 def exit(code=None):
 	"""Exit while releasing the camera and closing ubuntu-hello-gtk properly"""
+	cleanup()
 	if code is not None:
 		telemetry.finish_auth(code, globals().get("frames"), globals().get("dark_tries"))
-	cleanup()
 
 	# Exit compare
 	if code is not None:
@@ -152,8 +152,8 @@ def _signal_exit(signum, frame):
 	if _cleaned_up:
 		return
 	_notify("cancelled")
-	telemetry.finish_auth(12)
 	cleanup()
+	telemetry.finish_auth(12)
 	os._exit(12)
 
 
@@ -505,6 +505,7 @@ if __name__ == "__main__":
 	try:
 		video_capture = VideoCapture(config)
 	except SystemExit as camera_exit:
+		cleanup()
 		telemetry.finish_auth(camera_exit.code)
 		raise
 
@@ -618,6 +619,7 @@ if __name__ == "__main__":
 		try:
 			frame, gsframe = video_capture.read_frame()
 		except SystemExit as camera_exit:
+			cleanup()
 			telemetry.finish_auth(camera_exit.code, frames, dark_tries)
 			raise
 		gsframe = clahe.apply(gsframe)
@@ -778,6 +780,7 @@ if __name__ == "__main__":
 							"clahe": clahe
 						}, notifier=notifier)
 					except SystemExit as stamp_exit:
+						cleanup()
 						telemetry.finish_auth(stamp_exit.code or 0, frames, dark_tries)
 						if stamp_exit.code in (0, None):
 							notify_success()

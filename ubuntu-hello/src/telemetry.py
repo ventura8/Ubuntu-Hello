@@ -34,10 +34,17 @@ def _version():
     """Use the installed single-source version without collecting host data."""
     try:
         import paths
-        value = paths.version
-        return value if re.fullmatch(r"\d+\.\d+\.\d+(?:-dev)?", value) else "unknown"
+        return _release(paths.version)
     except (ImportError, AttributeError, TypeError):
         return "unknown"
+
+
+def _release(value):
+    """Normalize the installed v-prefixed version to the analytics schema."""
+    if not isinstance(value, str):
+        return "unknown"
+    value = value.removeprefix("v")
+    return value if re.fullmatch(r"\d+\.\d+\.\d+(?:-dev)?", value) else "unknown"
 
 
 def sanitize(event):
@@ -48,9 +55,7 @@ def sanitize(event):
         return None
     clean = {"schema_version": 1, "event": event["event"],
              "component": event["component"], "application": "ubuntu-hello"}
-    version = event.get("release", "unknown")
-    clean["release"] = version if isinstance(version, str) and re.fullmatch(
-        r"\d+\.\d+\.\d+(?:-dev)?", version) else "unknown"
+    clean["release"] = _release(event.get("release"))
     for key, allowed in (("outcome", OUTCOMES), ("service", SERVICES),
                          ("command", COMMANDS)):
         value = event.get(key)

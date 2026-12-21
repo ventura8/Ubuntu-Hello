@@ -31,7 +31,8 @@ counts, and built-in exception class with at most 16 project source basenames
 and line numbers. Unknown exception classes become `Exception`. Both sender and
 exporter discard all other fields. The final SDK hook rebuilds the safe event
 again after SDK processing. SDK automatic integrations and tracing are disabled;
-SDK 1/2 and 3 privacy options are handled separately.
+SDK 1, 2 and 3 privacy options are selected from the installed SDK's supported
+options; real clients from all three generations are checked.
 
 Never collect passwords, tokens, wallet data, face images/descriptors/scores,
 model labels, usernames, stable device/user IDs, command arguments, exception
@@ -102,7 +103,9 @@ replace an existing private telemetry configuration.
 `auth.completed` outcomes: `success`, `no_model`, `timeout`, `cancelled`,
 `too_dark`, `camera_unavailable`, `liveness_rejected`, `error`.
 Expected timeouts, no model, cancellation and poor lighting are **not exceptions**.
-Duration is elapsed milliseconds; frame counts remain numbers. Authentication
+Duration is elapsed milliseconds; normal terminal durations include camera/UI
+cleanup. Frame counts remain numbers. Installed `v`-prefixed versions are
+normalized to `N.N.N` (or `N.N.N-dev`) for Logs and Errors. Authentication
 success rates must use only `auth.completed`, not all startup/log events.
 Exclude component `exporter` from production analysis. Synthetic Errors use the
 `verification` environment; production exceptions use `production`.

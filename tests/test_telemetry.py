@@ -195,7 +195,7 @@ def test_sdk_client_configuration(monkeypatch):
     import types
     sdk, consts = types.ModuleType('sentry_sdk'), types.ModuleType('sentry_sdk.consts')
     sdk.Client = Mock()
-    consts.DEFAULT_OPTIONS = {}
+    consts.DEFAULT_OPTIONS = {'include_local_variables': True}
     monkeypatch.setitem(sys.modules, 'sentry_sdk', sdk)
     monkeypatch.setitem(sys.modules, 'sentry_sdk.consts', consts)
     dsn = 'https://test@s1.betterstackdata.com/1'
@@ -204,12 +204,28 @@ def test_sdk_client_configuration(monkeypatch):
     assert options['send_default_pii'] is False
     assert options['include_local_variables'] is False
     assert options['default_integrations'] is False
+    consts.DEFAULT_OPTIONS = {'with_locals': True}
+    exporter.make_error_client(dsn)
+    assert sdk.Client.call_args.kwargs['with_locals'] is False
+    assert 'include_local_variables' not in sdk.Client.call_args.kwargs
     consts.DEFAULT_OPTIONS = {'data_collection': {}}
     exporter.make_error_client(dsn)
     assert sdk.Client.call_args.kwargs['data_collection']['stack_frame_variables'] is False
     assert exporter.make_error_client('') is None
     with pytest.raises(ValueError):
         exporter.make_error_client('https://secret@evil.example/1')
+
+
+@pytest.mark.parametrize('version,expected', [
+    ('v1.2.9', '1.2.9'), ('v1.2.9-dev', '1.2.9-dev'),
+    ('1.2.9', '1.2.9'), ('private-value', 'unknown'), (None, 'unknown'),
+])
+def test_installed_release_is_normalized(monkeypatch, version, expected):
+    monkeypatch.setitem(sys.modules, 'paths', SimpleNamespace(version=version))
+    assert telemetry._version() == expected
+    payload = event()
+    payload['release'] = version
+    assert telemetry.sanitize(payload)['release'] == expected
 
 
 def test_sdk_cannot_add_sensitive_nested_fields():

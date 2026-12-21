@@ -102,9 +102,12 @@ def make_error_client(dsn):
         raise ValueError("Invalid Better Stack Errors DSN")
     import sentry_sdk
     from sentry_sdk.consts import DEFAULT_OPTIONS
-    privacy = ({"data_collection": {"stack_frame_variables": False}}
-               if "data_collection" in DEFAULT_OPTIONS else
-               {"send_default_pii": False, "include_local_variables": False})
+    if "data_collection" in DEFAULT_OPTIONS:
+        privacy = {"data_collection": {"stack_frame_variables": False}}
+    else:
+        locals_option = ("include_local_variables" if "include_local_variables" in DEFAULT_OPTIONS
+                         else "with_locals")
+        privacy = {"send_default_pii": False, locals_option: False}
     return sentry_sdk.Client(
         dsn=dsn, default_integrations=False, auto_enabling_integrations=False,
         before_send=scrub_sdk_event, traces_sample_rate=None,
