@@ -1,6 +1,5 @@
 """Opt-in, isolated Better Stack exporter. Never imported by PAM clients."""
 
-import argparse
 import configparser
 from datetime import datetime, timezone
 import json
@@ -16,6 +15,15 @@ from urllib import error, parse, request
 import telemetry
 
 QUEUE_SIZE = 256
+
+
+def retry_delay(headers, attempt):
+    """Honor bounded numeric Retry-After values, otherwise use backoff."""
+    delay = 2 ** attempt
+    value = headers.get("Retry-After", "")
+    if value.isdigit() and len(value) <= 8:
+        return min(30, max(delay, int(value)))
+    return delay
 
 
 class NoRedirect(request.HTTPRedirectHandler):
@@ -165,10 +173,8 @@ class Exporter:
             except error.HTTPError as exc:
                 if exc.code != 429 and exc.code < 500:
                     break
-                retry_after = exc.headers.get("Retry-After", "")
-                if retry_after.isdigit():
-                    delay = min(30, max(delay, int(retry_after)))
-            except (OSError, error.URLError):
+                delay = retry_delay(exc.headers, attempt)
+            except OSError:
                 pass
             if attempt == 2 or self.stopping.wait(delay):
                 break
@@ -225,7 +231,7 @@ def serve(config, socket_path=telemetry.SOCKET_PATH):
                 raise ValueError("Unsafe existing telemetry socket")
             os.unlink(socket_path)
         receiver.bind(socket_path)
-        os.chmod(socket_path, 0o622)
+        os.chmod(socket_path, 0o660)
         receiver.settimeout(0.5)
         worker.start()
         previous = {}
@@ -251,11 +257,10 @@ def serve(config, socket_path=telemetry.SOCKET_PATH):
 
 def main():
     """Start only with an explicitly enabled, private administrator config."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", default="/etc/ubuntu-hello/telemetry.ini")
-    args = parser.parse_args()
+    credential_dir = os.environ.get("CREDENTIALS_DIRECTORY", "/etc/ubuntu-hello")
+    config_path = os.path.join(credential_dir, "telemetry.ini")
     try:
-        serve(read_config(args.config))
+        serve(read_config(config_path))
     except (OSError, ValueError, KeyError, configparser.Error, ImportError):
         # Never include configuration/token/DSN contents in journald.
         print("Telemetry exporter could not start; check private configuration and SDK installation.",

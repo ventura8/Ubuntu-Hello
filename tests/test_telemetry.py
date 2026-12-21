@@ -116,7 +116,8 @@ def delivery(monkeypatch):
 def test_receiver_bounds_and_revalidates(delivery):
     assert delivery.accept(json.dumps(event(secret="hidden")).encode())
     item = delivery.pending.get_nowait()
-    assert "secret" not in item and item["level"] == "info"
+    assert "secret" not in item
+    assert item["level"] == "info"
     for value in (b"invalid", b"[]", b"x" * 8193, b'{"event":[],"component":"cli"}'):
         assert not delivery.accept(value)
     delivery.allowance = exporter.QUEUE_SIZE
@@ -222,7 +223,8 @@ def test_sdk_cannot_add_sensitive_nested_fields():
     payload['user'] = {'email': 'private'}
     result = exporter.scrub_sdk_event(payload, {})
     serialized = json.dumps(result)
-    assert 'password' not in serialized and 'alice' not in serialized
+    assert 'password' not in serialized
+    assert 'alice' not in serialized
     assert result['exception']['values'][0]['stacktrace']['frames'] == [
         {'filename': 'compare.py', 'lineno': 12}]
 
@@ -291,6 +293,8 @@ module.serve({'logs_endpoint': 'https://s1.betterstackdata.com', 'logs_token': '
             while not os.path.exists(path) and time.monotonic() < deadline:
                 time.sleep(0.02)
             assert os.path.exists(path)
+            import stat
+            assert stat.S_IMODE(os.stat(path).st_mode) == 0o660
             with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sender:
                 sender.sendto(json.dumps(event()).encode(), path)
                 sender.sendto(b'invalid', path)
@@ -299,7 +303,8 @@ module.serve({'logs_endpoint': 'https://s1.betterstackdata.com', 'logs_token': '
             output, errors = process.communicate(timeout=8)
             assert process.returncode == 0, errors
             counters = json.loads(output)
-            assert counters['accepted'] == 1 and counters['sent'] == 1
+            assert counters['accepted'] == 1
+            assert counters['sent'] == 1
             assert counters['dropped'] == 1
             assert not os.path.exists(path)
         finally:
@@ -366,6 +371,25 @@ def test_main_configuration_failure_is_sanitized(monkeypatch, capsys):
     monkeypatch.setattr(exporter, 'serve', serve)
     assert exporter.main() == 0
     serve.assert_called_once_with({})
+
+
+def test_main_uses_fixed_systemd_credential_name(monkeypatch):
+    read_config = Mock(return_value={})
+    monkeypatch.setattr(exporter, 'read_config', read_config)
+    monkeypatch.setattr(exporter, 'serve', Mock())
+    monkeypatch.setenv('CREDENTIALS_DIRECTORY', '/run/credentials/test.service')
+    assert exporter.main() == 0
+    read_config.assert_called_once_with('/run/credentials/test.service/telemetry.ini')
+    read_config.reset_mock()
+    monkeypatch.delenv('CREDENTIALS_DIRECTORY')
+    assert exporter.main() == 0
+    read_config.assert_called_once_with('/etc/ubuntu-hello/telemetry.ini')
+
+
+def test_retry_delay_rejects_unbounded_or_nonnumeric_headers():
+    assert exporter.retry_delay({'Retry-After': '9' * 5000}, 1) == 2
+    assert exporter.retry_delay({'Retry-After': 'tomorrow'}, 2) == 4
+    assert exporter.retry_delay({'Retry-After': '99999999'}, 0) == 30
 
 
 def test_empty_token_and_disabled_config(monkeypatch, tmp_path):

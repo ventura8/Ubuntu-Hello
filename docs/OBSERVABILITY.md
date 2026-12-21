@@ -40,7 +40,9 @@ There is no session replay. Better Stack still sees the exporter's public IP
 as part of the network connection. Authentication times and outcomes are
 operational data, so enable only with the machine owner's consent.
 
-The local socket accepts bounded events from local processes; analytics are not
+The local socket is writable only by root and members of the administrator-created
+`ubuntu-hello-telemetry` group (0660 socket, 0750 runtime directory). It accepts
+bounded events from those processes; analytics are not
 a trusted security audit or an authentication decision input. The exporter
 limits repeated exception reports for 60 seconds by component/class/location.
 Logs remain useful for event counts even when duplicate Errors are suppressed.
@@ -58,11 +60,20 @@ Native crashes and SIGKILL cannot run Python hooks and are not captured.
 4. Install and start the optional service:
 
    ```sh
+   sudo groupadd --system --force ubuntu-hello-telemetry
    sudo install -m 0644 /usr/share/ubuntu-hello/ubuntu-hello-telemetry.service /etc/systemd/system/
    sudo systemctl daemon-reload
    sudo systemctl enable --now ubuntu-hello-telemetry.service
    sudo systemctl status ubuntu-hello-telemetry.service
    ```
+
+   Root-run authentication and administrative Settings can now report. To also
+   allow unelevated CLI/Settings events for a consenting user, add that user to
+   the group with `sudo usermod -aG ubuntu-hello-telemetry USERNAME`, then have
+   them log out and back in. Other users' events are silently dropped. The
+   exporter reads the fixed `telemetry.ini` filename from systemd's
+   `CREDENTIALS_DIRECTORY`, or `/etc/ubuntu-hello` when run directly; it accepts
+   no arbitrary configuration filename on the command line.
 
 5. Open Settings or run a normal CLI command and verify `app.started` in Logs.
    Verify Errors separately with a controlled exception in a test deployment;

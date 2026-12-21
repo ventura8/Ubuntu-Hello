@@ -56,27 +56,40 @@ def sanitize(event):
         value = event.get(key)
         if isinstance(value, str) and value in allowed:
             clean[key] = value
+    _numeric_fields(event, clean)
+    if event["event"] == "exception":
+        clean.update(_exception_fields(event))
+    return clean
+
+
+def _exception_fields(event):
+    """Use fixed exception vocabulary and sanitized source locations."""
+    kind = event.get("exception_type")
+    candidate = getattr(builtins, kind, None) if isinstance(kind, str) else None
+    name = kind if isinstance(candidate, type) and issubclass(candidate, Exception) else "Exception"
+    return {"exception_type": name, "frames_safe": _safe_frames(event.get("frames_safe", []))}
+
+
+def _numeric_fields(event, clean):
+    """Keep bounded, finite numeric measurements only."""
     for key in ("duration_ms", "frames", "dark_frames"):
         value = event.get(key)
         if type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 86400000:
             clean[key] = round(value, 3)
-    if event["event"] == "exception":
-        # Built-in exception names are fixed vocabulary, not arbitrary messages.
-        kind = event.get("exception_type")
-        candidate = getattr(builtins, kind, None) if isinstance(kind, str) else None
-        clean["exception_type"] = kind if isinstance(candidate, type) and issubclass(
-            candidate, Exception) else "Exception"
-        clean["frames_safe"] = []
-        frames = event.get("frames_safe", [])
-        if isinstance(frames, list):
-            for frame in frames[-16:]:
-                if not isinstance(frame, dict):
-                    continue
-                filename, line = frame.get("filename"), frame.get("lineno")
-                # Only repo-owned Python basenames; never absolute/local paths.
-                if filename in _source_files() and type(line) is int and 0 < line < 100000:
-                    clean["frames_safe"].append({"filename": filename, "lineno": line})
-    return clean
+
+
+def _safe_frames(frames):
+    """Keep repo-owned source basenames and lines, never local paths."""
+    result = []
+    if not isinstance(frames, list):
+        return result
+    for frame in frames[-16:]:
+        if not isinstance(frame, dict):
+            continue
+        filename, line = frame.get("filename"), frame.get("lineno")
+        if filename in _source_files() and type(line) is int and 0 < line < 100000:
+            result.append({"filename": filename, "lineno": line})
+    return result
 
 
 def _source_files():
