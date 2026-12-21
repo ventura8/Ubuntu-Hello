@@ -13,6 +13,9 @@ timings = {
 import sys
 import os
 import signal
+import telemetry
+if __name__ == "__main__":
+	telemetry.install("compare", service=sys.argv[2] if len(sys.argv) > 2 else "other")
 # Set secure umask for all created files/directories (0o077 ensures only owner has access)
 os.umask(0o077)
 
@@ -125,6 +128,8 @@ def cleanup():
 
 def exit(code=None):
 	"""Exit while releasing the camera and closing ubuntu-hello-gtk properly"""
+	if code is not None:
+		telemetry.finish_auth(code, globals().get("frames"), globals().get("dark_tries"))
 	cleanup()
 
 	# Exit compare
@@ -147,6 +152,7 @@ def _signal_exit(signum, frame):
 	if _cleaned_up:
 		return
 	_notify("cancelled")
+	telemetry.finish_auth(12)
 	cleanup()
 	os._exit(12)
 
@@ -300,6 +306,7 @@ def init_detector(lock):
 		timings["ll"] = time.time() - timings["ll"]
 	except Exception as err:
 		traceback.print_exc()
+		telemetry.capture_exception(err)
 		detector_error = str(err) or err.__class__.__name__
 	finally:
 		lock.release()
@@ -495,7 +502,11 @@ if __name__ == "__main__":
 	# Start video capture on the IR camera
 	timings["ic"] = time.time()
 
-	video_capture = VideoCapture(config)
+	try:
+		video_capture = VideoCapture(config)
+	except SystemExit as camera_exit:
+		telemetry.finish_auth(camera_exit.code)
+		raise
 
 	# Read exposure from config to use in the main loop
 	exposure = config.getint("video", "exposure", fallback=-1)
@@ -604,7 +615,11 @@ if __name__ == "__main__":
 				exit(11)
 
 		# Grab a single frame of video
-		frame, gsframe = video_capture.read_frame()
+		try:
+			frame, gsframe = video_capture.read_frame()
+		except SystemExit as camera_exit:
+			telemetry.finish_auth(camera_exit.code, frames, dark_tries)
+			raise
 		gsframe = clahe.apply(gsframe)
 
 		# If snapshots have been turned on
@@ -763,6 +778,7 @@ if __name__ == "__main__":
 							"clahe": clahe
 						}, notifier=notifier)
 					except SystemExit as stamp_exit:
+						telemetry.finish_auth(stamp_exit.code or 0, frames, dark_tries)
 						if stamp_exit.code in (0, None):
 							notify_success()
 						else:

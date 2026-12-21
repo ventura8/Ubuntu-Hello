@@ -1,0 +1,7 @@
+# Explicit administrator opt-in. Install as /etc/ubuntu-hello/telemetry.ini, 0600.
+[better_stack]
+enabled = false
+logs_endpoint = https://YOUR-SOURCE.eu-central-1a.betterstackdata.com
+logs_token =
+# Optional, separate Errors application DSN; requires python3-sentry-sdk.
+errors_dsn =

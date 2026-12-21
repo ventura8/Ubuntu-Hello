@@ -1,0 +1,31 @@
+[Unit]
+Description=Ubuntu Hello optional Better Stack exporter
+After=network.target
+ConditionPathExists=/etc/ubuntu-hello/telemetry.ini
+
+[Service]
+Type=simple
+DynamicUser=yes
+RuntimeDirectory=ubuntu-hello-telemetry
+RuntimeDirectoryMode=0755
+LoadCredential=telemetry.ini:/etc/ubuntu-hello/telemetry.ini
+ExecStart=@python_path@ @exporter_path@ --config %d/telemetry.ini
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=8
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=96M
+TasksMax=8
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -210,6 +210,8 @@ Ensure files are modified or added in their appropriate structural directories:
 
 ### 4.3 Security & Integrity Rules
 
+* **Optional Better Stack telemetry**: `ubuntu-hello/src/telemetry.py` sends only bounded, allowlisted datagrams to a local socket. `telemetry_exporter.py` owns network delivery, with separate Logs and Errors destinations. Never perform network requests, SDK initialization, flushing, or retries in authentication processes. Never collect passwords, face images/descriptors/scores, usernames, argv, exception messages, locals, or arbitrary log text. Setup and verification: `docs/OBSERVABILITY.md`; the exporter service template ships under `/usr/share/ubuntu-hello/` and is explicitly enabled by an administrator.
+
 > [!CAUTION]
 > The C++ PAM module and the comparison engine run with superuser (root) privileges. Security is paramount.
 

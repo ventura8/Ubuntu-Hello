@@ -320,3 +320,9 @@ Target OS for CI is fixed **Ubuntu 26.04**. Quality work is split into **lint**,
 * Root clean: Dockerfiles stay under `docker/` ([AGENTS.md](../../AGENTS.md) §4.7.1)
 
 Lint: meson/ninja + clang-tidy + py_compile + `scripts/i18n-lint.py` (JSON + `.po`) + shellcheck (packaging scripts). Coverage: meson/ninja + pytest floors + meson C++ tests. Compat: meson/ninja + py_compile + pytest without floors + meson C++ tests.
+
+## Optional observability
+
+Better Stack telemetry uses nonblocking local datagrams and an isolated, opt-in
+exporter. Authentication never performs network delivery. See [setup, privacy
+and verification](../OBSERVABILITY.md).

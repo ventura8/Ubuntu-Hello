@@ -11,6 +11,9 @@ import getpass
 import argparse
 import builtins
 
+import telemetry
+telemetry.install("cli")
+
 from i18n import _
 
 # Try to get the original username (not "root") from shell
@@ -87,6 +90,7 @@ if len(sys.argv) < 2:
 
 # Parse all arguments above
 args = parser.parse_args()
+telemetry.emit("cli.command", command=args.command)
 
 # Validate the username format
 import re

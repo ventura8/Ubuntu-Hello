@@ -1,3 +1,16 @@
+ubuntu-hello (1.2.9-1ppa1) resolute; urgency=medium
+
+  * Add opt-in Better Stack Errors and structured analytics through an
+    isolated exporter; keep network activity outside authentication.
+  * Add privacy allowlists, bounded queues/retries, and lifecycle tests.
+  * Publish linux-ubuntu-hello to the Snap Store stable channel; protect
+    native and unowned host installs during snap refresh/removal.
+  * Install portable host dependencies before copying PAM files and test
+    AppImage, Flatpak and Snap on clean hosts.
+  * Refresh build dependencies and Fedora packaging/VM baseline to 45.
+
+ -- ventura8 <alexandrescu.sergiu@gmail.com>  Mon, 21 Dec 2026 21:45:00 +0200
+
 ubuntu-hello (1.2.8-1ppa1) resolute; urgency=medium
 
   * CLI: new `ubuntu-hello keyring repair` reseals the login password and
